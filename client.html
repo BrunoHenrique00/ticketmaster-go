@@ -1,0 +1,266 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Ticket Queue Test Client</title>
+  <link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg-1:#081427; /* deep ink */
+      --bg-2:#0e2340; /* dusk */
+      --card:#0f2a44; /* card base */
+      --muted:#97a6b2;
+      --accent:#ffb86b; /* warm gold */
+      --accent-2:#66e0d9; /* cyan accent */
+      --glass: rgba(255,255,255,0.03);
+      --radius:14px;
+      --shadow: 0 10px 30px rgba(2,8,23,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+      --glass-border: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    }
+
+    html,body{height:100%;}
+    body{
+      margin:0;
+      min-height:100vh;
+      font-family: Karla, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      color:#e6eef6;
+      background: radial-gradient(1200px 600px at 10% 10%, rgba(102,224,217,0.06), transparent),
+                  linear-gradient(180deg,var(--bg-1),var(--bg-2));
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding:32px;
+      box-sizing:border-box;
+      overflow-y:auto;
+    }
+
+    /* Decorative layered mesh */
+    .bg-decor{position:fixed;left:-10%;top:-20%;width:140%;height:60vh;pointer-events:none;opacity:0.16;filter:blur(36px);mix-blend-mode:screen;background:conic-gradient(from 200deg at 30% 40%, rgba(255,184,107,0.14), rgba(102,224,217,0.08), rgba(122,96,255,0.06));transform:rotate(-8deg)}
+
+    h1{font-family: 'Playfair Display', serif; font-weight:700; letter-spacing:-0.02em; margin:0 0 18px 0; font-size:28px; color:var(--accent);} 
+
+    /* Top controls */
+    .top{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;max-width:1200px;margin:0 auto 18px auto;padding:8px}
+    .controls{display:flex;gap:18px;align-items:center;margin-top:8px}
+    .status-row{color:var(--muted);margin-left:8px}
+
+    button{background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.04);color:var(--accent);padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer;transition:transform .14s ease, box-shadow .14s ease}
+    button:hover{transform:translateY(-3px);box-shadow:0 8px 18px rgba(3,9,23,0.6)}
+    button:disabled{opacity:.45;cursor:not-allowed;color:var(--muted);transform:none}
+
+    pre{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;height:320px;overflow:auto;border-radius:12px;border:1px solid rgba(255,255,255,0.02);box-shadow:var(--shadow);color:#dff8f5}
+
+    .main-grid{display:grid;grid-template-columns:1fr 420px;gap:22px;max-width:1200px;margin:18px auto}
+    h2{font-family:'Playfair Display', serif;margin:0 0 6px 0;color:#fff}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:20px;border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid rgba(255,255,255,0.02)}
+
+    .you{display:flex;flex-direction:column;gap:12px}
+    .you p{margin:0;color:var(--muted);font-size:15px}
+    .you strong{color:#fff}
+    .mt{margin-top:8px}
+
+    .right{display:flex;align-items:flex-start;justify-content:center}
+    .logs-card{width:100%;max-width:360px}
+    .log-area{background:transparent;font-family:monospace;font-size:12px;line-height:1.35}
+
+    #status{color:var(--accent-2);font-weight:700}
+    #token{font-family:monospace;background:rgba(255,255,255,0.02);padding:6px 8px;border-radius:8px;color:#bfeef0}
+
+    #offer h4{margin:0 0 8px 0;color:var(--accent)}
+    .offer .seat-list{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+    .seat-btn{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.04);color:#fff;padding:8px 12px;border-radius:10px;cursor:pointer;transition:transform .12s ease,box-shadow .12s}
+    .seat-btn:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(2,8,23,0.6)}
+
+    .confirm-btn{background:linear-gradient(90deg,var(--accent), #ff9f4a);color:#07202a;border:none}
+    #disconnect{background:transparent;border:1px dashed rgba(255,255,255,0.03);color:var(--muted)}
+
+    .hint{color:var(--muted);font-size:13px;margin-top:8px}
+
+    /* Responsive */
+    @media (max-width:880px){
+      .main-grid{grid-template-columns:1fr;}
+      .top{flex-direction:column;align-items:flex-start}
+      .logs-card{max-width:100%}
+    }
+
+    /* Micro animation */
+    .fade-in{opacity:0;transform:translateY(8px);animation:fadeUp .6s cubic-bezier(.2,.9,.25,1) forwards}
+    @keyframes fadeUp{to{opacity:1;transform:none}}
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"></div>
+
+  <header class="top">
+    <div>
+      <h1>Ticket Queue — Test Client</h1>
+      <div class="controls">
+        <div>
+          <button id="connect">Conectar WebSocket</button>
+          <button id="disconnect" disabled>Desconectar</button>
+        </div>
+        <div class="status-row">Status: <strong id="status">disconnected</strong></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-grid">
+    <section class="left card">
+      <h2>Você</h2>
+      <div class="you">
+        <p><strong>Token:</strong> <span id="token">-</span></p>
+        <p><strong>Posição:</strong> <span id="position">-</span> / <span id="queue_size">-</span></p>
+        <p><strong>Estado:</strong> <span id="status_user">-</span></p>
+        <div class="mt">
+          <button id="confirm" disabled class="confirm-btn">Confirmar Reserva</button>
+        </div>
+        <div id="offer" class="offer" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="card logs-card">
+        <h3>Logs</h3>
+        <pre id="log" class="log-area" style="height:320px"></pre>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const logEl = document.getElementById('log');
+    const tokenEl = document.getElementById('token');
+    const statusEl = document.getElementById('status');
+    const confirmBtn = document.getElementById('confirm');
+    const connectBtn = document.getElementById('connect');
+
+    // fixed to your server address
+    const wsUrl = 'ws://localhost:8080/ws';
+    const confirmUrl = 'http://localhost:8080/queue/confirm';
+    let ws;
+
+    function log(v){ logEl.textContent += v + '\n'; logEl.scrollTop = logEl.scrollHeight; }
+    function setStatus(s){ statusEl.textContent = s; }
+
+    connectBtn.addEventListener('click', ()=>{
+      if (ws && ws.readyState === WebSocket.OPEN) { log('already connected'); return }
+      log('connecting to ' + wsUrl);
+      ws = new WebSocket(wsUrl);
+        ws.onopen = ()=>{ log('ws open'); setStatus('connected'); };
+        ws.onmessage = (e)=>{
+          log('recv: ' + e.data);
+          try {
+            const msg = JSON.parse(e.data);
+            // welcome contains token and position
+            if (msg.type === 'welcome' && msg.payload) {
+              const p = msg.payload;
+              if (p.token) tokenEl.textContent = p.token;
+              if (p.position !== undefined) document.getElementById('position').textContent = p.position;
+              if (p.status) document.getElementById('status_user').textContent = p.status;
+              confirmBtn.disabled = false;
+            }
+
+            if (msg.type === 'position_update' && msg.payload) {
+              const p = msg.payload;
+              if (p.position !== undefined) document.getElementById('position').textContent = p.position;
+              if (p.queue_size !== undefined) document.getElementById('queue_size').textContent = p.queue_size;
+              if (p.status) document.getElementById('status_user').textContent = p.status;
+            }
+
+            if (msg.type === 'offer' && msg.payload) {
+              const p = msg.payload;
+              showOffer(p.seats || [], p.ttl || 300);
+            }
+
+            if (msg.type === 'reserved' && msg.payload) {
+              const p = msg.payload;
+              document.getElementById('status_user').textContent = 'reserved';
+              document.getElementById('offer').innerHTML = '<p>Assento reservado: <strong>' + (p.seat_id || '-') + '</strong></p>';
+            }
+
+            // servidor avisa quando alguém confirmou: remove o assento confirmado
+            if (msg.type === 'someone_confirmed' && msg.payload) {
+              const sid = msg.payload.seat_id;
+              if (sid) {
+                const btn = document.querySelector('button[data-seat="' + sid + '"]');
+                if (btn) btn.remove();
+              }
+              document.getElementById('status_user').textContent = 'buying';
+            }
+
+            if (msg.type === 'expired' && msg.payload) {
+              document.getElementById('status_user').textContent = 'expired';
+              document.getElementById('offer').innerHTML = '<p style="color:crimson">Reserva expirada</p>';
+            }
+
+          } catch(err){ /* not JSON */ }
+        };
+        ws.onclose = ()=>{ log('ws closed'); setStatus('closed'); document.getElementById('disconnect').disabled = true; };
+        ws.onerror = (ev)=>{ log('ws error'); };
+    });
+
+    // envia seleção (se houver) e depois confirma
+    confirmBtn.addEventListener('click', async ()=>{
+      await sendSelectionAndConfirm();
+    });
+
+    let selectedSeat = null;
+
+    // seleção local: marca visualmente, não chama API
+    function selectLocal(seatID, buttonEl) {
+      selectedSeat = seatID;
+      // visual highlight
+      document.querySelectorAll('.seat-btn').forEach(b => b.style.outline = 'none');
+      buttonEl.style.outline = '3px solid #3b82f6';
+      log('assento selecionado localmente: ' + seatID);
+    }
+
+    async function sendSelectionAndConfirm() {
+      const token = tokenEl.textContent;
+      if (!token || token === '-') { log('no token to confirm'); return }
+
+      // agora confirma (se escolheu assento, envia `seat_id` no corpo)
+      try {
+        const body = selectedSeat ? { token, seat_id: selectedSeat } : { token };
+        const res = await fetch(confirmUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const txt = await res.text();
+        log('confirm response ' + res.status + ': ' + txt);
+        if (res.ok) {
+          // renderiza confirmação localmente: esconde os assentos e mostra mensagem
+          document.getElementById('status_user').textContent = 'confirmed';
+          document.getElementById('offer').innerHTML = '<p style="color:green">Compra confirmada! Obrigado.</p>';
+          confirmBtn.disabled = true;
+          // remove seleção visual
+          document.querySelectorAll('.seat-btn').forEach(b => b.remove());
+        }
+      } catch(err){ log('fetch error: ' + err); }
+    }
+
+    function showOffer(seats, ttl) {
+      const offerDiv = document.getElementById('offer');
+      offerDiv.innerHTML = '<h4>Assentos disponíveis</h4>';
+      const list = document.createElement('div');
+      list.style.display = 'flex';
+      list.style.flexWrap = 'wrap';
+      list.style.gap = '8px';
+      seats.forEach(s => {
+        const b = document.createElement('button');
+        b.className = 'seat-btn';
+        b.dataset.seat = s;
+        b.id = 'seat-btn-' + s;
+        b.textContent = 'Assento ' + s;
+        b.onclick = () => { selectLocal(s, b); };
+        list.appendChild(b);
+      });
+      offerDiv.appendChild(list);
+      const hint = document.createElement('p');
+      hint.textContent = 'Tempo para escolher: ' + ttl + 's';
+      offerDiv.appendChild(hint);
+    }
+
+
+  </script>
+</body>
+</html>
